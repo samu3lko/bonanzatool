@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: sans-serif; }
+        table { border-collapse: collapse; width: 450px; }
+        th, td { border-bottom: 1px solid #ccc; padding: 6px 0; text-align: right; }
+        th { border-bottom: 2px solid #000; }
+        td:first-child, th:first-child { text-align: left; }
+        input { width: 50px; text-align: right; }
+    </style>
+</head>
+<body>
+    <h2>Load Sheet A36</h2>
+    <p style="font-size: 13px; color: #666; width: 450px;">
+        <i>* Předvyplněná prázdná hmotnost (BEW) a rameno v prvním řádku jsou pouze ukázkový příklad. Zadejte vlastní hodnoty podle vážního protokolu.</i>
+    </p>
+
+    <table>
+        <tr><th>Položka</th><th>Váha (kg)</th><th>Moment/100</th></tr>
+        <tr>
+            <td>1. Prázdná (Rameno: <input id="rB" value="74.5" oninput="p()">)</td>
+            <td><input id="vB" value="1043" oninput="p()"></td>
+            <td id="mB">0.00</td>
+        </tr>
+        <tr><td>2. Vpředu (79")</td><td><input id="v1" value="0" oninput="p()"></td><td id="m1">0.00</td></tr>
+        <tr><td>3. Vzadu (120")</td><td><input id="v2" value="0" oninput="p()"></td><td id="m2">0.00</td></tr>
+        <tr><td>4. Zavazadla (150")</td><td><input id="v3" value="0" oninput="p()"></td><td id="m3">0.00</td></tr>
+        <tr><td><b>5. ZERO FUEL</b></td><td id="vZ"><b>0.0</b></td><td id="mZ"><b>0.00</b></td></tr>
+        <tr><td>6. Palivo L: <input id="pal" value="0" oninput="p()"> </td><td id="vP">0.0</td><td id="mP">0.00</td></tr>
+        <tr><td><b>7. RAMP</b></td><td id="vR"><b>0.0</b></td><td id="mR"><b>0.00</b></td></tr>
+        <tr><td>8. Pojíždění (Fixní)</td><td>-5.4</td><td>-4.08</td></tr>
+        <tr><td><b>9. VZLET</b></td><td id="vT"><b>0.0</b></td><td id="mT"><b>0.00</b></td></tr>
+        <tr><td>10. Spotřeba L: <input id="cil" value="0" oninput="p()"></td><td id="vC">0.0</td><td id="mC">0.00</td></tr>
+        <tr><td><b>11. PŘISTÁNÍ</b></td><td id="vL"><b>0.0</b></td><td id="mL"><b>0.00</b></td></tr>
+    </table>
+
+    <p id="res"></p>
+
+    <canvas id="g" width="500" height="350" style="margin-top:10px;"></canvas>
+    <p style="font-size: 14px;">Červená = Vzlet | Modrá = Přistání</p>
+
+    <script>
+        function p() {
+            var vB = Number(document.getElementById("vB").value);
+            var rB = Number(document.getElementById("rB").value);
+            var mB = (vB * rB) / 100; 
+            document.getElementById("mB").innerText = mB.toFixed(2);
+
+            var v1 = Number(document.getElementById("v1").value), m1 = (v1 * 79) / 100; document.getElementById("m1").innerText = m1.toFixed(2);
+            var v2 = Number(document.getElementById("v2").value), m2 = (v2 * 120) / 100; document.getElementById("m2").innerText = m2.toFixed(2);
+            var v3 = Number(document.getElementById("v3").value), m3 = (v3 * 150) / 100; document.getElementById("m3").innerText = m3.toFixed(2);
+            
+            var vZ = vB + v1 + v2 + v3, mZ = mB + m1 + m2 + m3;
+            document.getElementById("vZ").innerText = vZ.toFixed(1); document.getElementById("mZ").innerText = mZ.toFixed(2);
+            
+            var nadrzL = Number(document.getElementById("pal").value);
+            var pal = nadrzL * 0.72, mP = (pal * 75) / 100;
+            document.getElementById("vP").innerText = pal.toFixed(1); document.getElementById("mP").innerText = mP.toFixed(2);
+            
+            var vR = vZ + pal, mR = mZ + mP;
+            document.getElementById("vR").innerText = vR.toFixed(1); document.getElementById("mR").innerText = mR.toFixed(2);
+            
+            var vT = vR - 5.4, mT = mR - 4.08;
+            document.getElementById("vT").innerText = vT.toFixed(1); document.getElementById("mT").innerText = mT.toFixed(2);
+            
+            var cil = Number(document.getElementById("cil").value) * -0.72, mC = (cil * 75) / 100;
+            document.getElementById("vC").innerText = cil.toFixed(1); document.getElementById("mC").innerText = mC.toFixed(2);
+            
+            var vL = vT + cil, mL = mT + mC;
+            document.getElementById("vL").innerText = vL.toFixed(1); document.getElementById("mL").innerText = mL.toFixed(2);
+
+            var cgT = (mT * 100) / vT;
+            var cgL = (mL * 100) / vL;
+            
+            // Kontrola limitů s jednoduchým textem pro palivo
+            function check(v, cg, litry) {
+                if (litry > 189.27) return " - překročení limitu paliva";
+                
+                var lim = 74; if (v > 1406) lim += ((v - 1406) * 0.030837);
+                if (v > 1633 || cg < lim || cg > 87.7) return " [NENÍ V LIMITU]";
+                return " [JE V LIMITU]";
+            }
+            
+            document.getElementById("res").innerHTML = 
+                "<b>VZLET:</b> " + vT.toFixed(1) + " kg, CG: " + cgT.toFixed(2) + " in" + check(vT, cgT, nadrzL) + "<br>" +
+                "<b>PŘISTÁNÍ:</b> " + vL.toFixed(1) + " kg, CG: " + cgL.toFixed(2) + " in" + check(vL, cgL, nadrzL);
+
+            draw(cgT, vT, cgL, vL);
+        }
+
+        function draw(c1, v1, c2, v2) {
+            var c = document.getElementById("g"), x = c.getContext("2d");
+            x.clearRect(0, 0, 500, 350);
+            
+            function dX(cg) { return 60 + ((cg - 72) / 18) * 420; }
+            function dY(v) { return 300 - ((v - 1000) / 700) * 280; }
+            
+            x.beginPath(); x.moveTo(dX(74), dY(1000)); x.lineTo(dX(74), dY(1406)); 
+            x.lineTo(dX(81), dY(1633)); x.lineTo(dX(87.7), dY(1633)); x.lineTo(dX(87.7), dY(1000));
+            x.closePath();
+            x.strokeStyle = "black"; x.lineWidth = 2; x.stroke();
+            
+            x.beginPath(); x.moveTo(60, 10); x.lineTo(60, 300); x.lineTo(490, 300); 
+            x.lineWidth = 1; x.stroke();
+
+            x.fillStyle = "black"; x.font = "12px Arial"; x.textAlign = "center";
+            x.fillText("Těžiště - Rameno v palcích (in)", 275, 340);
+            x.fillText("74", dX(74), 315); x.fillText("81", dX(81), 315); x.fillText("87.7", dX(87.7), 315);
+            
+            x.textAlign = "right"; x.textBaseline = "middle";
+            x.fillText("1000", 55, dY(1000)); x.fillText("1406", 55, dY(1406)); x.fillText("1633", 55, dY(1633));
+            
+            x.save(); x.translate(15, 150); x.rotate(-Math.PI/2); x.textAlign = "center";
+            x.fillText("Hmotnost (kg)", 0, 0); x.restore();
+
+            x.beginPath(); x.moveTo(dX(c1), dY(v1)); x.lineTo(dX(c2), dY(v2)); x.stroke();
+            
+            x.fillStyle = "red"; x.beginPath(); x.arc(dX(c1), dY(v1), 5, 0, 7); x.fill();
+            x.fillStyle = "blue"; x.beginPath(); x.arc(dX(c2), dY(v2), 5, 0, 7); x.fill();
+        }
+        
+        p();
+    </script>
+</body>
+</html>
